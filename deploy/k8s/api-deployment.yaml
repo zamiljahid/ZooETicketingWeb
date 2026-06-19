@@ -1,0 +1,75 @@
+# API Deployment + Service + HorizontalPodAutoscaler.
+# The HPA is the real "auto-scaling": it adds/removes API pods automatically as
+# CPU/load rises during vacations and national events, then scales back down after.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zoo-api
+  labels: { app: zoo-api }
+spec:
+  replicas: 3                       # starting point; HPA takes over from here
+  selector:
+    matchLabels: { app: zoo-api }
+  template:
+    metadata:
+      labels: { app: zoo-api }
+    spec:
+      containers:
+        - name: api
+          image: your-registry/zoo-api:latest
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: ASPNETCORE_URLS
+              value: "http://+:8080"
+          resources:
+            requests: { cpu: "250m", memory: "256Mi" }
+            limits:   { cpu: "1",    memory: "512Mi" }
+          readinessProbe:
+            httpGet: { path: /api/ticket-types, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/ticket-types, port: 8080 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zoo-api
+spec:
+  selector: { app: zoo-api }
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: zoo-api-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: zoo-api
+  minReplicas: 3
+  maxReplicas: 30                   # headroom for event-day surges
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+    - type: Resource
+      resource:
+        name: memory
+        target: { type: Utilization, averageUtilization: 75 }
+  behavior:
+    scaleUp:                        # ramp fast when the crowd arrives
+      stabilizationWindowSeconds: 0
+      policies:
+        - { type: Percent, value: 100, periodSeconds: 30 }
+        - { type: Pods,    value: 4,   periodSeconds: 30 }
+    scaleDown:                      # cool down slowly to avoid flapping
+      stabilizationWindowSeconds: 300
+      policies:
+        - { type: Percent, value: 50, periodSeconds: 60 }

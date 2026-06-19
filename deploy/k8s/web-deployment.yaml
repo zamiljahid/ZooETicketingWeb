@@ -1,0 +1,53 @@
+# Frontend/edge Deployment + Service + Ingress + HPA.
+# The web tier also autoscales so the static edge never becomes the bottleneck.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zoo-web
+  labels: { app: zoo-web }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: zoo-web }
+  template:
+    metadata:
+      labels: { app: zoo-web }
+    spec:
+      containers:
+        - name: web
+          image: your-registry/zoo-web:latest    # built from deploy/Dockerfile.web
+          ports: [{ containerPort: 80 }]
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits:   { cpu: "500m", memory: "256Mi" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 80 }
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zoo-web
+spec:
+  type: LoadBalancer            # cloud LB fronts the autoscaled web pods
+  selector: { app: zoo-web }
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: zoo-web-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: zoo-web
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 65 }

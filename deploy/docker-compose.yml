@@ -1,0 +1,52 @@
+# Horizontally-scaled local/production stack.
+#
+#   docker compose -f deploy/docker-compose.yml up --build --scale api=4
+#
+# - `web` is the nginx edge: it serves the SPA and load-balances /api across
+#   every `api` replica (Docker's internal DNS returns all of them for `api:8080`).
+# - Scale the API up before peak days:  docker compose up -d --scale api=8
+# - For hands-off autoscaling, deploy to the k8s manifests in deploy/k8s/ (HPA).
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    ports:
+      - "8080:80"          # public entry point
+    depends_on:
+      - api
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 256M }
+
+  api:
+    # Point this at your built ZooTicketing.API image.
+    build:
+      context: ../../ZooTicketing\ 2/ZooTicketing.API
+    expose:
+      - "8080"             # internal only; reached through `web`
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__Default=${DB_CONN}
+    restart: unless-stopped
+    deploy:
+      replicas: 4          # baseline fleet; override with --scale api=N
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+      restart_policy:
+        condition: any
+        max_attempts: 5
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=zoo
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-zoo}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  db_data:
