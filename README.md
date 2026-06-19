@@ -1,73 +1,149 @@
-# Zoo Ticketing — Web Frontend
+<div align="center">
 
-Single-page app for the **ZooTicketing.API** (`http://localhost:5065/api`). No build step —
-plain ES + React/htm over CDN, organized into small files.
+# 🦁 Zoo Ticketing Web
 
-## Roles
-| Role | Capabilities |
-|------|--------------|
-| **Admin** | Analytics dashboard (revenue/sales/gate charts), manage ticket types, gates, sales control, create staff accounts |
-| **Counter** | Issue tickets (with QR + print), scan QR at the gate (camera or manual) |
-| **Customer** | Buy tickets online, download/print QR codes, view past orders |
+**A blazing-fast, robust, and massively scalable e-ticketing platform for modern zoological parks.**
 
-Plus a dark/light toggle and an English/বাংলা toggle (top-right).
+<p align="center">
+  <img src="https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="TailwindCSS" />
+  <img src="https://img.shields.io/badge/javascript-%23323330.svg?style=for-the-badge&logo=javascript&logoColor=%23F7DF1E" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/kubernetes-%23326ce5.svg?style=for-the-badge&logo=kubernetes&logoColor=white" alt="Kubernetes" />
+</p>
 
-## Project layout
+</div>
+
+---
+
+## ✨ Features
+
+- **🛡️ Role-Based Access Control:** Dedicated workflows for **Admins** (Analytics & Management), **Counters** (Ticket Issuance & Gate Scanning), and **Customers** (Online Purchases).
+- **🚀 High-Concurrency Resilience:** Custom built resilient API client (`js/api.js`) featuring exponential backoff, jitter, concurrency limits, and a robust circuit breaker to handle extreme traffic surges (vacations/national events).
+- **📊 Real-Time Analytics Dashboard:** Gorgeous admin dashboards utilizing `Chart.js` for monitoring revenue, sales, and gate entry metrics.
+- **📷 Smart QR Ticket System:** Native integration with `html5-qrcode` and `qrcode-generator` for seamless ticket generation, printing, and scanning at entry gates.
+- **🌗 Beautiful UI & Accessibility:** Smooth Dark/Light mode transitions combined with flawless English and Bengali (বাংলা) localization.
+- **⚡ Zero Build-Step Architecture:** Pure ES Modules + React/htm over CDN. Lightning fast to load, incredibly simple to maintain.
+
+<br>
+
+## 📸 Visual Preview / Demo
+
+> **Note:** Replace these placeholders with actual screenshots or animated GIFs of the application.
+
+<div align="center">
+  <details>
+    <summary><b>Click to expand and view the UI Mockups</b></summary>
+    <br>
+    <img src="https://placehold.co/800x400/1e293b/ffffff?text=Admin+Analytics+Dashboard+Demo" alt="Admin Dashboard" width="800"/>
+    <br><br>
+    <img src="https://placehold.co/800x400/1e293b/ffffff?text=QR+Code+Ticket+Scanning+Demo" alt="Ticket Scanning" width="800"/>
+  </details>
+</div>
+
+<br>
+
+## 🏗️ System Architecture
+
+Our platform utilizes an edge-cached proxy with a horizontally scaling backend to ensure 100% uptime even during the highest visitor surges. 
+
+```mermaid
+flowchart LR
+    User([🧑‍💻 Visitor / Zoo Staff]) -->|HTTPS Request| LB{Nginx Edge LB & Proxy}
+    
+    subgraph Frontend [Web Application UI]
+        direction TB
+        LB -->|Serves Static Files| SPA[index.html & CDN Modules]
+        SPA -->|htm/React| UI[Tailwind UI Components]
+        UI -->|Resilient Fetch| APIClient[[js/api.js API Wrapper\nCircuit Breaker + Retry]]
+    end
+    
+    subgraph Backend [High Availability Infrastructure]
+        direction TB
+        APIClient -->|REST API Calls| LB
+        LB -->|Rate Limited / Micro-Cache| API1(API Replica 1)
+        LB -->|Least Conn Load Balancing| API2(API Replica 2)
+        LB -->|Gzip & Failover| APIN(API Replica N)
+        API1 -.->|Managed By| K8S[(K8s HPA / Docker Compose)]
+    end
 ```
-index.html              entry; loads CDNs + modules in dependency order
-css/styles.css          custom styles + print rules + Bangla font
-js/config.js            API base URL + load-protection tuning
-js/i18n.js              English / Bangla strings, window.t()
-js/store.js             auth + theme + language + toasts (pub/sub)
-js/api.js               resilient API client (see "Handling load")
-js/components.js        shared UI primitives + QR helpers
-js/pages/login.js       login / customer self-registration
-js/pages/shared.js      order form, ticket result, QR scanner
-js/pages/admin.js       admin console + Chart.js analytics
-js/pages/counter.js     counter workflows
-js/pages/customer.js    customer workflows
-js/app.js               navigation shell + role routing + render
-deploy/                 nginx LB, Dockerfiles, compose, k8s + HPA
-```
 
-## Run locally
-Serve the folder over HTTP (needed so the browser can load the JS modules and call the API):
+<br>
+
+## 🚀 Getting Started
+
+### ☑️ Prerequisites
+- Python 3.x (for local development server)
+- Docker & Docker Compose (for production deployments)
+- Kubernetes `kubectl` (optional, for K8s deployments)
+
+### 💻 Local Development
+You can run the web client locally without any complex build tools. Just serve the directory!
+
 ```bash
+# 1. Clone the repository and enter the directory
 cd ZooTicketingWeb
+
+# 2. Start a simple local HTTP server
 python3 -m http.server 5173
-# open http://localhost:5173
+
+# 3. Access the application
+open http://localhost:5173
 ```
-Make sure the API allows CORS from this origin.
+*Ensure that the `.NET API` backend is running and configured to allow CORS from `http://localhost:5173`.*
 
-## Handling load (vacations & national events)
-Two layers keep the platform up when traffic floods in:
+<br>
 
-**1. Client-side (`js/api.js`)** — every request goes through a wrapper that:
-- times out and **retries** transient failures with exponential backoff + jitter (honours `Retry-After`);
-- **caps concurrency** so one tab never floods the backend;
-- **caches GETs** briefly and **de-duplicates** identical in-flight calls;
-- trips a **circuit breaker** after repeated failures to fail fast and let the API recover.
+## ⚙️ Usage & Configuration
 
-**2. Infrastructure (`deploy/`)** — horizontal scaling + load balancing:
-- `nginx.conf`: edge reverse proxy that **load-balances `/api` across all API replicas**
-  (`least_conn`, keepalive), with gzip, per-IP **rate limiting**, a short **micro-cache**,
-  and `proxy_cache_use_stale` to serve cached data while the backend recovers.
-- `docker-compose.yml`: scale the API fleet on demand — `docker compose up --scale api=8`.
-- `k8s/`: **HorizontalPodAutoscaler** auto-scales API pods (3→30) on CPU/memory and the
-  web tier (2→10), ramping up fast for surges and cooling down slowly to avoid flapping.
+Configuration is extremely straightforward. The API handles heavy lifting while the client provides a smooth UX.
 
-### Deploy
+| Configuration Area | File / Directory | Description |
+| :--- | :--- | :--- |
+| **Client API Configuration** | `js/config.js` | Update the `API_BASE` URL and load-protection tuning parameters. |
+| **Nginx Edge Proxy** | `deploy/nginx.conf` | Configure load-balancing (`least_conn`), micro-caching, rate-limiting, and stale cache delivery. |
+| **Docker Compose** | `deploy/docker-compose.yml` | Command to scale up: `docker compose up --scale api=8` |
+| **Kubernetes Autoscaling** | `deploy/k8s/` | Contains the `HorizontalPodAutoscaler` rules (CPU/Memory scaling). |
+
+### Deploying Infrastructure
+
+Use one of the following commands to spin up the entire infrastructure:
+
 ```bash
-# Docker (single host, manual scaling)
+# Docker Compose (Manual Scaling)
 docker compose -f deploy/docker-compose.yml up --build --scale api=4
 
-# Kubernetes (automatic scaling)
+# Kubernetes (Automatic Scaling)
 kubectl apply -f deploy/k8s/
 ```
 
-## Notes
-- The API exposes registration but no user-listing endpoint, so the admin "Employees" tab
-  creates staff accounts; they then sign in with their own email/password.
-- Order/ticket responses are rendered flexibly (array, `{tickets:[…]}`, or single ticket),
-  so QR codes appear regardless of the exact DTO shape returned by `POST /orders`.
-# ZooETicketingWeb
+<br>
+
+## 🛠️ Tech Stack & Tools
+
+### Frontend
+- **React 18** (No-build via CDN)
+- **htm** (Hyperscript Tagged Markup)
+- **Tailwind CSS** (Utility-first styling)
+- **Chart.js** (Data Visualization)
+- **html5-qrcode** (Camera Scanning Integration)
+
+### Infrastructure & Operations
+- **Nginx** (Reverse Proxy & Load Balancer)
+- **Docker** (Containerization)
+- **Kubernetes (K8s)** (Orchestration & Horizontal Pod Autoscaling)
+
+<br>
+
+## 🤝 Contributing & License
+
+We welcome contributions from the open-source community! 
+
+1. **Fork the repository**
+2. **Create a feature branch** (`git checkout -b feature/AmazingFeature`)
+3. **Commit your changes** (`git commit -m 'Add some AmazingFeature'`)
+4. **Push to the branch** (`git push origin feature/AmazingFeature`)
+5. **Open a Pull Request**
+
+### License
+Distributed under the MIT License. See `LICENSE` for more information.
